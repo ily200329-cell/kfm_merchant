@@ -55,14 +55,18 @@ class Api {
   }
 
   // 거래내역
-  static Future<Map<String, dynamic>> getTransactions({int page = 1}) async {
-    final res = await dio.get('/transactions/', queryParameters: {'page': page});
+  static Future<Map<String, dynamic>> getTransactions({int page = 1, String status = ''}) async {
+    final params = <String, dynamic>{'page': page};
+    if (status.isNotEmpty) params['status'] = status;
+    final res = await dio.get('/transactions/', queryParameters: params);
     return res.data;
   }
 
   // 정산내역
-  static Future<Map<String, dynamic>> getSettlements({int page = 1}) async {
-    final res = await dio.get('/settlements/', queryParameters: {'page': page});
+  static Future<Map<String, dynamic>> getSettlements({int page = 1, String status = ''}) async {
+    final params = <String, dynamic>{'page': page};
+    if (status.isNotEmpty) params['status'] = status;
+    final res = await dio.get('/settlements/', queryParameters: params);
     return res.data;
   }
 

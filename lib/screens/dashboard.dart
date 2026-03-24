@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../core/api.dart';
 import '../core/storage.dart';
+import '../widgets/stat_card.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -12,19 +13,25 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   Map<String, dynamic>? _stats;
+  List<dynamic> _txList = [];
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadStats();
+    _load();
   }
 
-  Future<void> _loadStats() async {
+  Future<void> _load() async {
     try {
-      final data = await Api.getStatCards();
+      final results = await Future.wait([
+        Api.getStatCards(),
+        Api.getTransactions(page: 1),
+      ]);
       setState(() {
-        _stats = data;
+        _stats = results[0];
+        final txData = results[1];
+        _txList = (txData['results'] ?? txData) as List<dynamic>;
         _loading = false;
       });
     } catch (e) {
@@ -37,142 +44,286 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (mounted) context.go('/login');
   }
 
+  String _fmt(dynamic v) {
+    if (v == null) return '-';
+    final n = (v is int) ? v : int.tryParse(v.toString()) ?? 0;
+    return '${n.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')}원';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final stats = _stats;
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF1a237e),
-        title: const Text('가맹점 포털', style: TextStyle(color: Colors.white)),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout, color: Colors.white),
-            onPressed: _logout,
-          ),
-        ],
-      ),
+      backgroundColor: const Color(0xFFF1F5F9),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CircularProgressIndicator(color: Color(0xFF1a56db)))
           : RefreshIndicator(
-              onRefresh: _loadStats,
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('매출 현황', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 12),
-                    _buildStatCards(),
-                    const SizedBox(height: 24),
-                    const Text('메뉴', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 12),
-                    _buildMenuGrid(),
-                  ],
-                ),
+              onRefresh: _load,
+              color: const Color(0xFF1a56db),
+              child: CustomScrollView(
+                slivers: [
+                  // 헤더
+                  SliverToBoxAdapter(
+                    child: Container(
+                      color: Colors.white,
+                      padding: EdgeInsets.only(
+                        top: MediaQuery.of(context).padding.top + 16,
+                        left: 20,
+                        right: 20,
+                        bottom: 16,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('안녕하세요 👋',
+                                  style: TextStyle(
+                                      fontSize: 13, color: Color(0xFF6b7280))),
+                              const SizedBox(height: 2),
+                              Text(
+                                stats?['merchant_name'] ?? stats?['display_name'] ?? '',
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF111827),
+                                ),
+                              ),
+                            ],
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.logout,
+                                color: Color(0xFF6b7280)),
+                            onPressed: _logout,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // 스탯 카드 2x2
+                  if (stats != null)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+                      sliver: SliverGrid(
+                        delegate: SliverChildListDelegate([
+                          StatCard(
+                            label: '어제 매출',
+                            value: _fmt(stats['yesterday']),
+                            color: const Color(0xFF1a56db),
+                          ),
+                          StatCard(
+                            label: '오늘 매출',
+                            value: _fmt(stats['today']),
+                            sub: stats['fee_rate'] != null
+                                ? '수수료 ${stats['fee_rate']}%'
+                                : null,
+                            color: const Color(0xFF059669),
+                          ),
+                          StatCard(
+                            label: '당월 매출',
+                            value: _fmt(stats['month']),
+                            color: const Color(0xFF7c3aed),
+                          ),
+                          StatCard(
+                            label: '다음 정산',
+                            value: _fmt(stats['next_settle_amount']),
+                            sub: stats['next_settle_date'],
+                            color: const Color(0xFFdc2626),
+                          ),
+                        ]),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 10,
+                          mainAxisSpacing: 10,
+                          childAspectRatio: 1.7,
+                        ),
+                      ),
+                    ),
+
+                  // 빠른 메뉴
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('빠른 메뉴',
+                              style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF374151))),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              _quickBtn(Icons.credit_card, '수기결제',
+                                  const Color(0xFF1a56db), '/keyin'),
+                              const SizedBox(width: 10),
+                              _quickBtn(Icons.link, '링크결제',
+                                  const Color(0xFF0891b2), '/paylink'),
+                              const SizedBox(width: 10),
+                              _quickBtn(Icons.description, '부가세자료',
+                                  const Color(0xFF0f766e), '/vat'),
+                              const SizedBox(width: 10),
+                              _quickBtn(Icons.storefront, '미니상점',
+                                  const Color(0xFF7c3aed), '/ministore'),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // 최근 거래
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+                      child: const Text('최근 거래',
+                          style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF374151))),
+                    ),
+                  ),
+
+                  if (_txList.isEmpty)
+                    const SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 20),
+                        child: Center(
+                          child: Text('거래 내역이 없습니다.',
+                              style: TextStyle(color: Color(0xFF9ca3af))),
+                        ),
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding:
+                          const EdgeInsets.fromLTRB(14, 0, 14, 80),
+                      sliver: SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          (context, i) => _txTile(_txList[i]),
+                          childCount: _txList.length,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
     );
   }
 
-  String _formatAmount(dynamic value) {
-    if (value == null) return '-';
-    final n = int.tryParse(value.toString()) ?? 0;
-    return '${n.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')}원';
-  }
-
-  Widget _buildStatCards() {
-    // 다음 정산일 표시
-    final nextDate = _stats?['next_settle_date'];
-    final nextAmount = _stats?['next_settle_amount'];
-    final nextLabel = nextDate != null ? '$nextDate\n${_formatAmount(nextAmount)}' : '-';
-
-    final cards = [
-      {'label': '어제 매출', 'key': 'yesterday', 'icon': Icons.trending_up, 'color': const Color(0xFF3949AB)},
-      {'label': '오늘 매출', 'key': 'today', 'icon': Icons.today, 'color': const Color(0xFF00897B)},
-      {'label': '당월 매출', 'key': 'month', 'icon': Icons.calendar_month, 'color': const Color(0xFFE53935)},
-      {'label': '다음 정산일', 'key': '_next', 'icon': Icons.account_balance, 'color': const Color(0xFFF57C00)},
-    ];
-
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-      childAspectRatio: 1.4,
-      children: cards.map((card) {
-        final key = card['key'] as String;
-        final displayValue = key == '_next' ? nextLabel : _formatAmount(_stats?[key]);
-        return Container(
-          padding: const EdgeInsets.all(16),
+  Widget _quickBtn(
+      IconData icon, String label, Color color, String route) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => context.push(route),
+        child: Container(
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(12),
-            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 8)],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Icon(card['icon'] as IconData, color: card['color'] as Color, size: 28),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(card['label'] as String, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                  Text(
-                    displayValue,
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: card['color'] as Color),
-                  ),
-                ],
-              ),
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withOpacity(0.05),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2))
             ],
           ),
-        );
-      }).toList(),
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Column(
+            children: [
+              Icon(icon, color: color, size: 26),
+              const SizedBox(height: 6),
+              Text(label,
+                  style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF374151))),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
-  Widget _buildMenuGrid() {
-    final menus = [
-      {'label': '거래내역', 'icon': Icons.receipt_long, 'route': '/transactions'},
-      {'label': '정산내역', 'icon': Icons.account_balance_wallet, 'route': '/settlements'},
-      {'label': '수기결제', 'icon': Icons.credit_card, 'route': '/keyin'},
-      {'label': '링크결제', 'icon': Icons.link, 'route': '/paylink'},
-      {'label': '미니상점', 'icon': Icons.store, 'route': '/ministore'},
-      {'label': '부가세자료', 'icon': Icons.description, 'route': '/vat'},
-    ];
-
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-      children: menus.map((menu) {
-        return GestureDetector(
-          onTap: () async {
-            await context.push(menu['route'] as String);
-            // 수기결제 등 완료 후 돌아오면 매출 자동 갱신
-            if (mounted) _loadStats();
-          },
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 8)],
-            ),
+  Widget _txTile(dynamic tx) {
+    final cancelled = tx['status'] == 'CANCELLED';
+    final date = (tx['auth_date'] as String? ?? '').replaceFirst('T', ' ');
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 4,
+              offset: const Offset(0, 1))
+        ],
+      ),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Expanded(
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(menu['icon'] as IconData, color: const Color(0xFF1a237e), size: 32),
-                const SizedBox(height: 8),
-                Text(menu['label'] as String, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                Text(
+                  date.length >= 16 ? date.substring(0, 16) : date,
+                  style: const TextStyle(
+                      fontSize: 12, color: Color(0xFF6b7280)),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${tx['card_company'] ?? '-'} · ${tx['auth_no'] ?? ''}',
+                  style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF374151)),
+                ),
               ],
             ),
           ),
-        );
-      }).toList(),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '${cancelled ? '-' : ''}${_fmt(tx['amount'])}',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: cancelled
+                      ? const Color(0xFFf43f5e)
+                      : const Color(0xFF111827),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: cancelled
+                      ? const Color(0xFFfff1f2)
+                      : const Color(0xFFecfdf5),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  cancelled ? '취소' : '승인',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: cancelled
+                        ? const Color(0xFFf43f5e)
+                        : const Color(0xFF059669),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

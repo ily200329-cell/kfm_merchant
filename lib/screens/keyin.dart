@@ -47,9 +47,7 @@ class _KeyinScreenState extends State<KeyinScreen> {
         birth: _birthCtrl.text,
         installment: _installment,
       );
-      if (mounted) {
-        _showResult(result);
-      }
+      if (mounted) _showResult(result);
     } catch (e) {
       if (mounted) {
         String errMsg = e.toString();
@@ -65,11 +63,12 @@ class _KeyinScreenState extends State<KeyinScreen> {
           context: context,
           builder: (_) => AlertDialog(
             title: const Row(children: [
-              Icon(Icons.error_outline, color: Colors.red, size: 28),
+              Icon(Icons.error_outline, color: Color(0xFFf43f5e), size: 26),
               SizedBox(width: 8),
               Text('결제 실패'),
             ]),
-            content: SelectableText(errMsg),
+            content: SelectableText(errMsg,
+                style: const TextStyle(fontSize: 14)),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
@@ -89,28 +88,38 @@ class _KeyinScreenState extends State<KeyinScreen> {
       context: context,
       barrierDismissible: false,
       builder: (_) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Row(children: [
-          Icon(Icons.check_circle, color: Colors.green, size: 28),
+          Icon(Icons.check_circle, color: Color(0xFF059669), size: 28),
           SizedBox(width: 8),
-          Text('결제 완료'),
+          Text('결제 완료',
+              style: TextStyle(fontWeight: FontWeight.w700)),
         ]),
         content: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _resultRow('승인번호', result['auth_no']?.toString() ?? '-'),
             _resultRow('카드사', result['card_company']?.toString() ?? '-'),
             _resultRow('금액', '${result['amount']}원'),
-            _resultRow('할부', _installment == '00' ? '일시불' : '$_installment개월'),
+            _resultRow('할부', _installment == '00' ? '일시불' : '${int.tryParse(_installment) ?? 0}개월'),
           ],
         ),
         actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _clearForm();
-            },
-            child: const Text('확인'),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () {
+                Navigator.pop(context);
+                _clearForm();
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF1a56db),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+              ),
+              child: const Text('확인'),
+            ),
           ),
         ],
       ),
@@ -119,11 +128,19 @@ class _KeyinScreenState extends State<KeyinScreen> {
 
   Widget _resultRow(String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          SizedBox(width: 70, child: Text(label, style: const TextStyle(color: Colors.grey))),
-          Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.bold))),
+          SizedBox(
+              width: 70,
+              child: Text(label,
+                  style: const TextStyle(
+                      fontSize: 13, color: Color(0xFF6b7280)))),
+          Expanded(
+              child: Text(value,
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w700,
+                      color: Color(0xFF111827)))),
         ],
       ),
     );
@@ -138,7 +155,6 @@ class _KeyinScreenState extends State<KeyinScreen> {
     setState(() => _installment = '00');
   }
 
-  // 카드번호 자동 공백 포맷
   String _formatCardNo(String value) {
     final digits = value.replaceAll(' ', '');
     final buffer = StringBuffer();
@@ -149,180 +165,258 @@ class _KeyinScreenState extends State<KeyinScreen> {
     return buffer.toString();
   }
 
+  InputDecoration _inputDec(String label, {String? hint}) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      filled: true,
+      fillColor: const Color(0xFFF9FAFB),
+      contentPadding: const EdgeInsets.all(14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: Color(0xFF1a56db), width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: Color(0xFFf43f5e)),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: Color(0xFFf43f5e), width: 1.5),
+      ),
+      labelStyle: const TextStyle(color: Color(0xFF6b7280)),
+      counterText: '',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF1a237e),
-        title: const Text('수기결제', style: TextStyle(color: Colors.white)),
-        iconTheme: const IconThemeData(color: Colors.white),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildCard(
-                title: '결제 금액',
-                child: TextFormField(
-                  controller: _amountCtrl,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(
-                    hintText: '결제 금액 입력',
-                    suffixText: '원',
-                    border: OutlineInputBorder(),
-                  ),
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  validator: (v) => v!.isEmpty ? '금액을 입력해주세요' : null,
+      backgroundColor: const Color(0xFFF1F5F9),
+      body: Column(
+        children: [
+          // 헤더
+          Container(
+            color: Colors.white,
+            padding: EdgeInsets.only(
+              top: MediaQuery.of(context).padding.top + 16,
+              left: 16,
+              right: 16,
+              bottom: 16,
+            ),
+            child: Row(
+              children: [
+                GestureDetector(
+                  onTap: () => Navigator.of(context).pop(),
+                  child: const Icon(Icons.arrow_back_ios_new,
+                      size: 20, color: Color(0xFF374151)),
                 ),
-              ),
-              const SizedBox(height: 16),
-              _buildCard(
-                title: '카드 정보',
+                const SizedBox(width: 12),
+                const Text('수기결제',
+                    style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF111827))),
+              ],
+            ),
+          ),
+
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 80),
+              child: Form(
+                key: _formKey,
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 카드번호
-                    TextFormField(
-                      controller: _cardNoCtrl,
-                      keyboardType: TextInputType.number,
-                      maxLength: 19,
-                      decoration: const InputDecoration(
-                        labelText: '카드번호',
-                        hintText: '0000 0000 0000 0000',
-                        border: OutlineInputBorder(),
-                        counterText: '',
+                    // 결제 금액
+                    _card(
+                      title: '결제 금액',
+                      child: TextFormField(
+                        controller: _amountCtrl,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        decoration: _inputDec('결제 금액').copyWith(suffixText: '원'),
+                        style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF111827)),
+                        validator: (v) =>
+                            v!.isEmpty ? '금액을 입력해주세요' : null,
                       ),
-                      onChanged: (v) {
-                        final formatted = _formatCardNo(v);
-                        if (formatted != v) {
-                          _cardNoCtrl.value = TextEditingValue(
-                            text: formatted,
-                            selection: TextSelection.collapsed(offset: formatted.length),
-                          );
-                        }
-                      },
-                      validator: (v) {
-                        if (v!.isEmpty) return '카드번호를 입력해주세요';
-                        if (v.replaceAll(' ', '').length < 15) return '카드번호가 올바르지 않습니다';
-                        return null;
-                      },
                     ),
                     const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        // 유효기간
-                        Expanded(
-                          child: TextFormField(
-                            controller: _expiryCtrl,
+
+                    // 카드 정보
+                    _card(
+                      title: '카드 정보',
+                      child: Column(
+                        children: [
+                          TextFormField(
+                            controller: _cardNoCtrl,
                             keyboardType: TextInputType.number,
-                            maxLength: 5,
-                            decoration: const InputDecoration(
-                              labelText: '유효기간',
-                              hintText: 'MM/YY',
-                              border: OutlineInputBorder(),
-                              counterText: '',
-                            ),
+                            maxLength: 19,
+                            decoration: _inputDec('카드번호', hint: '0000 0000 0000 0000'),
                             onChanged: (v) {
-                              if (v.length == 2 && !v.contains('/')) {
-                                _expiryCtrl.text = '$v/';
-                                _expiryCtrl.selection = TextSelection.collapsed(offset: 3);
+                              final formatted = _formatCardNo(v);
+                              if (formatted != v) {
+                                _cardNoCtrl.value = TextEditingValue(
+                                  text: formatted,
+                                  selection: TextSelection.collapsed(
+                                      offset: formatted.length),
+                                );
                               }
                             },
-                            validator: (v) => v!.length < 5 ? '유효기간 입력 (MM/YY)' : null,
+                            validator: (v) {
+                              if (v!.isEmpty) return '카드번호를 입력해주세요';
+                              if (v.replaceAll(' ', '').length < 15)
+                                return '카드번호가 올바르지 않습니다';
+                              return null;
+                            },
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        // 비밀번호
-                        Expanded(
-                          child: TextFormField(
-                            controller: _pwCtrl,
-                            obscureText: true,
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextFormField(
+                                  controller: _expiryCtrl,
+                                  keyboardType: TextInputType.number,
+                                  maxLength: 5,
+                                  decoration: _inputDec('유효기간', hint: 'MM/YY'),
+                                  onChanged: (v) {
+                                    if (v.length == 2 && !v.contains('/')) {
+                                      _expiryCtrl.text = '$v/';
+                                      _expiryCtrl.selection =
+                                          TextSelection.collapsed(offset: 3);
+                                    }
+                                  },
+                                  validator: (v) =>
+                                      v!.length < 5 ? 'MM/YY 형식' : null,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: TextFormField(
+                                  controller: _pwCtrl,
+                                  obscureText: true,
+                                  keyboardType: TextInputType.number,
+                                  maxLength: 2,
+                                  decoration: _inputDec('비밀번호 앞 2자리', hint: '••'),
+                                  validator: (v) =>
+                                      v!.length < 2 ? '2자리 입력' : null,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          TextFormField(
+                            controller: _birthCtrl,
                             keyboardType: TextInputType.number,
-                            maxLength: 2,
-                            decoration: const InputDecoration(
-                              labelText: '비밀번호 앞 2자리',
-                              hintText: '••',
-                              border: OutlineInputBorder(),
-                              counterText: '',
-                            ),
-                            validator: (v) => v!.length < 2 ? '비밀번호 2자리' : null,
+                            maxLength: 10,
+                            decoration: _inputDec('생년월일(6자리) 또는 사업자번호(10자리)',
+                                hint: '900101 또는 1234567890'),
+                            validator: (v) {
+                              if (v!.isEmpty) return '생년월일 또는 사업자번호 입력';
+                              if (v.length != 6 && v.length != 10)
+                                return '6자리 또는 10자리 입력';
+                              return null;
+                            },
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 12),
-                    // 생년월일/사업자번호
-                    TextFormField(
-                      controller: _birthCtrl,
-                      keyboardType: TextInputType.number,
-                      maxLength: 10,
-                      decoration: const InputDecoration(
-                        labelText: '생년월일(6자리) 또는 사업자번호(10자리)',
-                        hintText: '900101 또는 1234567890',
-                        border: OutlineInputBorder(),
-                        counterText: '',
+
+                    // 할부
+                    _card(
+                      title: '할부',
+                      child: DropdownButtonFormField<String>(
+                        value: _installment,
+                        decoration: _inputDec('').copyWith(labelText: null),
+                        items: _installments
+                            .map((e) => DropdownMenuItem(
+                                  value: e['value'],
+                                  child: Text(e['label']!,
+                                      style: const TextStyle(
+                                          fontSize: 15,
+                                          color: Color(0xFF374151))),
+                                ))
+                            .toList(),
+                        onChanged: (v) => setState(() => _installment = v!),
+                        dropdownColor: Colors.white,
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                      validator: (v) {
-                        if (v!.isEmpty) return '생년월일 또는 사업자번호 입력';
-                        if (v.length != 6 && v.length != 10) return '6자리 또는 10자리 입력';
-                        return null;
-                      },
+                    ),
+                    const SizedBox(height: 20),
+
+                    // 결제 버튼
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: ElevatedButton(
+                        onPressed: _loading ? null : _pay,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF1a56db),
+                          foregroundColor: Colors.white,
+                          disabledBackgroundColor:
+                              const Color(0xFF1a56db).withOpacity(0.5),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                        ),
+                        child: _loading
+                            ? const SizedBox(
+                                height: 22,
+                                width: 22,
+                                child: CircularProgressIndicator(
+                                    color: Colors.white, strokeWidth: 2.5),
+                              )
+                            : const Text('결제하기',
+                                style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700)),
+                      ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
-              _buildCard(
-                title: '할부',
-                child: DropdownButtonFormField<String>(
-                  value: _installment,
-                  decoration: const InputDecoration(border: OutlineInputBorder()),
-                  items: _installments.map((e) => DropdownMenuItem(
-                    value: e['value'],
-                    child: Text(e['label']!),
-                  )).toList(),
-                  onChanged: (v) => setState(() => _installment = v!),
-                ),
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton(
-                  onPressed: _loading ? null : _pay,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1a237e),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  child: _loading
-                      ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text('결제하기', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 
-  Widget _buildCard({required String title, required Widget child}) {
+  Widget _card({required String title, required Widget child}) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 8)],
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 6,
+              offset: const Offset(0, 2))
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.grey)),
+          Text(title,
+              style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF6b7280),
+                  letterSpacing: 0.3)),
           const SizedBox(height: 12),
           child,
         ],

@@ -11,23 +11,27 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _formKey = GlobalKey<FormState>();
   final _usernameCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   bool _loading = false;
   bool _obscure = true;
 
   Future<void> _login() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_usernameCtrl.text.trim().isEmpty || _passwordCtrl.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('아이디와 비밀번호를 입력해주세요.')),
+      );
+      return;
+    }
     setState(() => _loading = true);
     try {
       final data = await Api.login(_usernameCtrl.text.trim(), _passwordCtrl.text);
       await Storage.saveTokens(data['access'], data['refresh']);
-      if (mounted) context.go('/dashboard');
+      if (mounted) context.go('/main');
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('아이디 또는 비밀번호가 올바르지 않습니다.')),
+          const SnackBar(content: Text('로그인에 실패했습니다.')),
         );
       }
     } finally {
@@ -38,91 +42,119 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF1a237e),
+      backgroundColor: const Color(0xFFF1F5F9),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(32),
-            child: Form(
-              key: _formKey,
+            padding: const EdgeInsets.all(24),
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.08),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              padding: const EdgeInsets.all(28),
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  // 로고
-                  const Icon(Icons.store, size: 72, color: Colors.white),
-                  const SizedBox(height: 12),
                   const Text(
-                    '한국프리마켓',
-                    style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.white),
+                    'CHECKRO',
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF1a56db),
+                      letterSpacing: 2,
+                    ),
                   ),
+                  const SizedBox(height: 4),
                   const Text(
-                    '가맹점 포털',
-                    style: TextStyle(fontSize: 16, color: Colors.white70),
+                    '가맹점 전용 앱',
+                    style: TextStyle(fontSize: 13, color: Color(0xFF6b7280)),
                   ),
-                  const SizedBox(height: 48),
-
-                  // 아이디
-                  TextFormField(
+                  const SizedBox(height: 28),
+                  TextField(
                     controller: _usernameCtrl,
-                    style: const TextStyle(color: Colors.white),
+                    autocorrect: false,
                     decoration: InputDecoration(
-                      labelText: '아이디',
-                      labelStyle: const TextStyle(color: Colors.white70),
-                      prefixIcon: const Icon(Icons.person, color: Colors.white70),
+                      hintText: '아이디',
+                      filled: true,
+                      fillColor: const Color(0xFFF9FAFB),
+                      contentPadding: const EdgeInsets.all(14),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                      ),
                       enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Colors.white30),
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
                       ),
                       focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Colors.white),
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFF1a56db)),
                       ),
                     ),
-                    validator: (v) => v!.isEmpty ? '아이디를 입력해주세요' : null,
                   ),
-                  const SizedBox(height: 16),
-
-                  // 비밀번호
-                  TextFormField(
+                  const SizedBox(height: 12),
+                  TextField(
                     controller: _passwordCtrl,
                     obscureText: _obscure,
-                    style: const TextStyle(color: Colors.white),
+                    onSubmitted: (_) => _login(),
                     decoration: InputDecoration(
-                      labelText: '비밀번호',
-                      labelStyle: const TextStyle(color: Colors.white70),
-                      prefixIcon: const Icon(Icons.lock, color: Colors.white70),
-                      suffixIcon: IconButton(
-                        icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off, color: Colors.white70),
-                        onPressed: () => setState(() => _obscure = !_obscure),
+                      hintText: '비밀번호',
+                      filled: true,
+                      fillColor: const Color(0xFFF9FAFB),
+                      contentPadding: const EdgeInsets.all(14),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
                       ),
                       enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Colors.white30),
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
                       ),
                       focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Colors.white),
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFF1a56db)),
+                      ),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscure ? Icons.visibility_off : Icons.visibility,
+                          color: const Color(0xFF9ca3af),
+                        ),
+                        onPressed: () => setState(() => _obscure = !_obscure),
                       ),
                     ),
-                    validator: (v) => v!.isEmpty ? '비밀번호를 입력해주세요' : null,
-                    onFieldSubmitted: (_) => _login(),
                   ),
-                  const SizedBox(height: 32),
-
-                  // 로그인 버튼
+                  const SizedBox(height: 16),
                   SizedBox(
                     width: double.infinity,
-                    height: 52,
                     child: ElevatedButton(
                       onPressed: _loading ? null : _login,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: const Color(0xFF1a237e),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        backgroundColor: const Color(0xFF1a56db),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        elevation: 0,
                       ),
                       child: _loading
-                          ? const CircularProgressIndicator()
-                          : const Text('로그인', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(
+                                  color: Colors.white, strokeWidth: 2),
+                            )
+                          : const Text('로그인',
+                              style: TextStyle(
+                                  fontSize: 16, fontWeight: FontWeight.w700)),
                     ),
                   ),
                 ],
