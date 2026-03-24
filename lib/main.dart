@@ -4,6 +4,7 @@ import 'core/storage.dart';
 import 'screens/login.dart';
 import 'screens/dashboard.dart';
 import 'screens/keyin.dart';
+import 'screens/transactions.dart';
 
 void main() {
   runApp(const MyApp());
@@ -21,6 +22,7 @@ final _router = GoRouter(
     GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
     GoRoute(path: '/dashboard', builder: (context, state) => const DashboardScreen()),
     GoRoute(path: '/keyin', builder: (context, state) => const KeyinScreen()),
+    GoRoute(path: '/transactions', builder: (context, state) => const TransactionsScreen()),
   ],
   initialLocation: '/login',
 );

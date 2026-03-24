@@ -151,7 +151,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       mainAxisSpacing: 12,
       children: menus.map((menu) {
         return GestureDetector(
-          onTap: () => context.push(menu['route'] as String),
+          onTap: () async {
+            await context.push(menu['route'] as String);
+            // 수기결제 등 완료 후 돌아오면 매출 자동 갱신
+            if (mounted) _loadStats();
+          },
           child: Container(
             decoration: BoxDecoration(
               color: Colors.white,

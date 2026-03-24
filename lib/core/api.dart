@@ -75,10 +75,14 @@ class Api {
     required String birth,
     required String installment,
   }) async {
+    // NicePay는 YYMM 순서 요구 — Flutter에서 MMYY로 입력받으므로 변환
+    final expiryYYMM = expiry.length == 4
+        ? expiry.substring(2) + expiry.substring(0, 2)
+        : expiry;
     final res = await dio.post('/keyin/', data: {
       'amount':      amount,
       'card_no':     cardNo,
-      'expiry':      expiry,
+      'expiry':      expiryYYMM,
       'pw2':         pw2,
       'birth':       birth,
       'installment': installment,
